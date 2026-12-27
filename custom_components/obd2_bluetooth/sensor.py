@@ -71,27 +71,35 @@ class ObdSensor(RestoreEntity, ObdEntity, SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        if self._key != "ford_odometer":
+        if self._key not in {"ford_odometer", "sync3_gps_latitude", "sync3_gps_longitude"}:
             return
         last_state = await self.async_get_last_state()
         if last_state is not None:
             try:
-                self._restored_value = int(float(last_state.state))
+                restored = float(last_state.state)
+                self._restored_value = int(restored) if self._key == "ford_odometer" else restored
             except (TypeError, ValueError):
                 pass
 
     @property
     def native_value(self):
         value = self._value
-        if self._key == "ford_odometer" and value is None:
+        if self._key in {"ford_odometer", "sync3_gps_latitude", "sync3_gps_longitude"} and value is None:
             return self._restored_value
         return value
 
     @property
     def available(self) -> bool:
-        if self._key == "ford_odometer":
-            return self._value is not None or self._restored_value is not None
-        return super().available
+        if self._key in {"ford_odometer", "sync3_gps_latitude", "sync3_gps_longitude"}:
+            return self.coordinator.last_update_success and (
+                self._value is not None or self._restored_value is not None
+            )
+        data = self.coordinator.data or {}
+        return (
+            super().available
+            and bool(data.get("connected"))
+            and bool(data.get("engine_running"))
+        )
 
 
 class ReconnectInSensor(ObdEntity, SensorEntity):

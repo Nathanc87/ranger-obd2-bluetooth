@@ -422,10 +422,11 @@ class ObdCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise
         except (BluezError, ElmError) as err:
             self._connection_error = str(err)
-            self._next_attempt = time.monotonic() + RECONNECT_INTERVAL
+            retry_delay = 20 if ("InProgress" in str(err) or "br-connection-busy" in str(err) or "still busy" in str(err)) else RECONNECT_INTERVAL
+            self._next_attempt = time.monotonic() + retry_delay
             _LOGGER.warning(
                 "Unable to connect to OBD adapter %s: %s; retrying in %s seconds",
-                self.address, err, RECONNECT_INTERVAL,
+                self.address, err, retry_delay,
             )
             return False
         self._link = link

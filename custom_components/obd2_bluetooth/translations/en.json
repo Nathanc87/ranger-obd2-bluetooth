@@ -35,7 +35,8 @@
         "title": "Ranger OBD-II settings",
         "menu_options": {
           "sensors": "Select sensors",
-          "polling": "Sensor polling intervals"
+          "polling": "Sensor polling intervals",
+          "connection": "Bluetooth connection control"
         }
       },
       "sensors": {
@@ -80,6 +81,13 @@
           "interval_egt_11": "EGT 11 — post turbo (Ford) (seconds)",
           "interval_egt_12": "EGT 12 — pre DPF (Ford) (seconds)",
           "interval_egt_13": "EGT 13 — post DPF (Ford) (seconds)"
+        }
+      },
+      "connection": {
+        "title": "Bluetooth connection control",
+        "description": "Optional: choose any binary sensor. Bluetooth connects and OBD polling runs only while this entity is on. Off, unknown, unavailable or missing disconnects Bluetooth. Leave empty to retain automatic RPM/voltage engine detection.",
+        "data": {
+          "engine_running_entity": "Engine-running binary sensor (optional)"
         }
       }
     }

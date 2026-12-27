@@ -18,6 +18,7 @@ DESCRIPTIONS = {
     "adapter_voltage": SensorEntityDescription(key="adapter_voltage", name="OBD voltage", device_class=SensorDeviceClass.VOLTAGE, native_unit_of_measurement=UnitOfElectricPotential.VOLT, state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=2),
     "engine_rpm": SensorEntityDescription(key="engine_rpm", name="Engine RPM", icon="mdi:engine", native_unit_of_measurement="rpm", state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=0),
     "ford_odometer": SensorEntityDescription(key="ford_odometer", name="Odometer", native_unit_of_measurement=UnitOfLength.KILOMETERS, state_class=SensorStateClass.TOTAL_INCREASING, suggested_display_precision=0),
+    "ford_fuel_rate": SensorEntityDescription(key="ford_fuel_rate", name="Ford fuel rate", icon="mdi:fuel", native_unit_of_measurement="L/h", state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=2),
     "fuel_rate": SensorEntityDescription(key="fuel_rate", name="Fuel rate", icon="mdi:fuel", native_unit_of_measurement="L/h", state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=2),
     "speed": SensorEntityDescription(key="speed", name="Vehicle speed", native_unit_of_measurement="km/h", state_class=SensorStateClass.MEASUREMENT),
     "coolant_temp": SensorEntityDescription(key="coolant_temp", name="Coolant temperature", device_class=SensorDeviceClass.TEMPERATURE, native_unit_of_measurement=UnitOfTemperature.CELSIUS, state_class=SensorStateClass.MEASUREMENT),

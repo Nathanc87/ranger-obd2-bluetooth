@@ -83,6 +83,7 @@ class ObdCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             **SENSOR_DEFAULT_INTERVALS,
             **entry.options.get("poll_intervals", {}),
         }
+        self.engine_running_entity = entry.options.get("engine_running_entity") or None
         self._bluez = bluez
         self._link: ElmLink | None = None
         self._next_attempt = 0.0
@@ -158,6 +159,20 @@ class ObdCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         values = dict((self.data or {}).get("values", {}))
+        if self.engine_running_entity:
+            state = self.hass.states.get(self.engine_running_entity)
+            permitted = state is not None and state.state == "on"
+            self._engine_running = permitted
+            self._engine_detection_source = "external_binary_sensor"
+            if not permitted:
+                if self._link is not None:
+                    _LOGGER.info("Engine permission %s is %s; disconnecting OBD Bluetooth",
+                                 self.engine_running_entity,
+                                 state.state if state is not None else "missing")
+                    await self._drop_link()
+                self._next_attempt = 0.0
+                self._connection_error = None
+                return _offline(values, False)
         if self._link is None or self._link.closed:
             if time.monotonic() < self._next_attempt:
                 retry_in = max(0, int(self._next_attempt - time.monotonic() + 0.999))
@@ -195,7 +210,7 @@ class ObdCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     self._next_detect = time.monotonic() + DETECT_RETRY
                     _LOGGER.debug("No Mode 01 support response; retry in %ss", DETECT_RETRY)
-            if self._due("engine_rpm", time.monotonic()):
+            if self._due("engine_rpm", time.monotonic()) and (not self.engine_running_entity or "engine_rpm" in self.enabled_sensors):
                 rpm = None
                 try:
                     raw = (await link.query(0x0C, timeout=3)
@@ -212,7 +227,8 @@ class ObdCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if rpm is not None:
                     self._voltage_high_samples = 0
                     self._voltage_low_samples = 0
-                self._process_rpm(rpm)
+                if not self.engine_running_entity:
+                    self._process_rpm(rpm)
                 rpm_interval = self.poll_intervals.get(
                     "engine_rpm_on" if self._engine_running else "engine_rpm_off",
                     ENGINE_ON_RPM_INTERVAL if self._engine_running else ENGINE_OFF_RPM_INTERVAL,
@@ -223,13 +239,13 @@ class ObdCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "adapter_voltage_on" if self._engine_running else "adapter_voltage_off",
                 VOLTAGE_ON_INTERVAL if self._engine_running else VOLTAGE_OFF_INTERVAL,
             )
-            if self._rpm_status != "ok":
+            if not self.engine_running_entity and self._rpm_status != "ok":
                 voltage_interval = min(voltage_interval, VOLTAGE_PROBE_INTERVAL)
             if self._due("adapter_voltage", time.monotonic()):
                 voltage = await link.voltage()
                 if voltage is not None:
                     values["adapter_voltage"] = voltage
-                    if self._rpm_status != "ok":
+                    if not self.engine_running_entity and self._rpm_status != "ok":
                         self._process_voltage(voltage)
                 self._schedule("adapter_voltage", voltage_interval)
 

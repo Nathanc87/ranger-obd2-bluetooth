@@ -5,6 +5,13 @@ on every Ranger. Validate live responses before relying on a value.
 """
 
 FORD_RANGER_PIDS = {
+    "ford_fuel_rate": {
+        "name": "Engine fuel rate (Ford)", "mode": "22", "pid": "F45E",
+        "header": "7E0", "response_bytes": 2,
+        "formula": "((A*256)+B)/20", "unit": "L/h",
+        "interval": 5,
+        "confidence": "Documented for Ranger 2.0L/3.2L; not yet verified on this vehicle.",
+    },
     "ford_odometer": {
         "name": "Odometer", "mode": "22", "pid": "DD01", "header": "7E0",
         "response_bytes": 3, "formula": "A*65536+B*256+C", "unit": "km",

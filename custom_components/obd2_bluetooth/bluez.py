@@ -273,49 +273,45 @@ class BluezClient:
             ["org.bluez.Device1", "Trusted", Variant("b", True)],
         )
 
-    async def connect_spp(self, address, timeout=20):
-        """Open the SPP link; returns an fd the caller owns.
-
-        BlueZ can retain a stale RFCOMM profile after Home Assistant has lost
-        its file descriptor. If ConnectProfile reports InProgress /
-        br-connection-busy, clear that profile and make one clean retry.
-        """
+    async def device_connected(self, address):
+        """Read BlueZ's current link state without starting another connection."""
         path = device_path(await self.adapter_path(), address)
+        try:
+            return bool(await self._get_prop(path, "Connected"))
+        except BluezError as err:
+            _LOGGER.debug("Cannot read OBD Bluetooth link state: %s", err)
+            return False
 
-        for attempt in range(2):
-            fut = self._profile.expect(path)
-            try:
-                await self._call(path, "org.bluez.Device1", "ConnectProfile", "s",
-                                 [SPP_UUID], timeout=timeout)
-                return await asyncio.wait_for(fut, 5)
-            except BluezError as err:
-                detail = str(err)
-                is_busy = (
-                    "org.bluez.Error.InProgress" in detail
-                    or "br-connection-busy" in detail
-                )
-                if not is_busy or attempt == 1:
-                    raise
-
+    async def connect_spp(self, address, timeout=20):
+        """Open SPP once; do not pile retries onto an in-progress BlueZ operation."""
+        path = device_path(await self.adapter_path(), address)
+        fut = self._profile.expect(path)
+        try:
+            await self._call(path, "org.bluez.Device1", "ConnectProfile", "s",
+                             [SPP_UUID], timeout=timeout)
+            return await asyncio.wait_for(fut, 5)
+        except BluezError as err:
+            if "InProgress" in str(err) or "br-connection-busy" in str(err):
+                connected = await self.device_connected(address)
                 _LOGGER.warning(
-                    "BlueZ reports the OBD SPP connection is busy; "
-                    "clearing the stale profile and retrying"
+                    "BlueZ SPP connect busy (device Connected=%s); "
+                    "waiting for pending connection to settle", connected
                 )
-                await self.disconnect_spp(address)
-                await asyncio.sleep(1)
-            except asyncio.TimeoutError as err:
-                # ConnectProfile "succeeded" without handing us a socket:
-                # BlueZ still has a stale SPP link up. Tear it down so the
-                # next coordinator reconnect can start cleanly.
-                await self.disconnect_spp(address)
-                raise BluezError(
-                    "stale SPP link; disconnected it, will retry"
-                ) from err
-            finally:
-                if not fut.done():
-                    fut.cancel()
-
-        raise BluezError("Unable to establish SPP connection after stale-link recovery")
+                try:
+                    return await asyncio.wait_for(fut, 5)
+                except asyncio.TimeoutError:
+                    # Don't forcibly disconnect a potentially active link.
+                    raise BluezError(
+                        "BlueZ connection still busy; will retry after backoff"
+                    ) from err
+            raise
+        except asyncio.TimeoutError as err:
+            raise BluezError("SPP connected without receiving RFCOMM socket") from err
+        finally:
+            if not fut.done():
+                fut.cancel()
+            if self._profile._waiters.get(path) is fut:
+                self._profile._waiters.pop(path, None)
 
     async def disconnect_spp(self, address):
         """Tell BlueZ to drop the SPP link (closing our fd alone doesn't)."""

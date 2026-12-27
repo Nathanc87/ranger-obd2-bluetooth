@@ -26,6 +26,7 @@ SENSOR_LABELS = {
     "engine_rpm": "Engine RPM",
     "ford_odometer": "Odometer (Ford)",
     "fuel_rate": "Fuel rate",
+    "ford_fuel_rate": "Ford fuel rate (22F45E)",
     "speed": "Vehicle speed",
     "coolant_temp": "Coolant temperature",
     "oil_temp": "Engine oil temperature",

@@ -151,7 +151,7 @@ class ObdBluetoothOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(
             step_id="init",
-            menu_options=["sensors", "polling"],
+            menu_options=["sensors", "polling", "connection"],
         )
 
     async def async_step_sensors(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -181,6 +181,21 @@ class ObdBluetoothOptionsFlow(OptionsFlow):
             )
         })
         return self.async_show_form(step_id="sensors", data_schema=schema)
+
+    async def async_step_connection(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose an optional binary sensor that permits OBD connections."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title="",
+                data={**self.config_entry.options,
+                      "engine_running_entity": user_input.get("engine_running_entity") or ""},
+            )
+        current = self.config_entry.options.get("engine_running_entity", "")
+        schema = vol.Schema({
+            vol.Optional("engine_running_entity", description={"suggested_value": current}):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="binary_sensor"))
+        })
+        return self.async_show_form(step_id="connection", data_schema=schema)
 
     async def async_step_polling(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
